@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spiking Neural Network Playground: interactive SNN in your browser</title>
+  <meta name="description" content="Learn spiking neural networks by playing with them: simulate a leaky integrate-and-fire neuron, compare rate and latency spike coding, and train an SNN with surrogate gradients, all in your browser.">
+  <meta name="author" content="Amanullah">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#172033">
+  <link rel="canonical" href="https://amanullah-rao.github.io/spiking-neural-network-playground/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Spiking Neural Network Playground">
+  <meta property="og:title" content="Spiking Neural Network Playground: interactive SNN in your browser">
+  <meta property="og:description" content="Watch a neuron charge and fire, turn an image into spikes, then train a spiking neural network with surrogate gradients, right in your browser.">
+  <meta property="og:url" content="https://amanullah-rao.github.io/spiking-neural-network-playground/">
+  <meta property="og:image" content="https://amanullah-rao.github.io/spiking-neural-network-playground/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A spiking neuron's voltage charging and firing, with spikes marked in red">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Spiking Neural Network Playground">
+  <meta name="twitter:description" content="Simulate a spiking neuron, explore spike coding and train an SNN with surrogate gradients, in your browser.">
+  <meta name="twitter:image" content="https://amanullah-rao.github.io/spiking-neural-network-playground/assets/og-image.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Spiking Neural Network Playground",
+    "url": "https://amanullah-rao.github.io/spiking-neural-network-playground/",
+    "description": "An interactive, browser-based playground for spiking neural networks: a leaky integrate-and-fire neuron, rate and latency spike coding, and a small SNN trained with surrogate gradients and backpropagation through time.",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any (web browser)",
+    "isAccessibleForFree": true,
+    "inLanguage": "en",
+    "image": "https://amanullah-rao.github.io/spiking-neural-network-playground/assets/og-image.png",
+    "author": {
+      "@type": "Person",
+      "name": "Amanullah",
+      "url": "https://github.com/amanullah-rao"
+    },
+    "codeRepository": "https://github.com/amanullah-rao/spiking-neural-network-playground",
+    "license": "https://opensource.org/licenses/MIT",
+    "keywords": "spiking neural network, SNN, leaky integrate-and-fire, LIF neuron, surrogate gradient, spike coding, rate coding, latency coding, neuromorphic computing, computational neuroscience",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23172033'/%3E%3Cpolyline points='3,22 9,22 9,7 11,22 17,22 17,7 19,22 29,22' fill='none' stroke='%23E5484D' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:ital,opsz,wght@1,8..60,400&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to the plots</a>
+
+  <header class="masthead">
+    <div>
+      <h1>Spiking Neural Network Playground</h1>
+      <p class="lede">Learn how brain-like neural networks work in three short labs: one neuron, turning images into spikes, and training a network.</p>
+    </div>
+    <ul class="key" aria-label="Colour key used in every plot">
+      <li><span class="k spike" aria-hidden="true"></span>Spike</li>
+      <li><span class="k sim" aria-hidden="true"></span>Simulation</li>
+      <li><span class="k theory" aria-hidden="true"></span>Formula prediction</li>
+      <li><span class="k input" aria-hidden="true"></span>Input</li>
+    </ul>
+  </header>
+
+  <div class="layout">
+    <nav class="process-list" aria-label="Labs" id="lab-list"></nav>
+
+    <main id="workspace" tabindex="-1">
+      <section class="sheet" aria-labelledby="lab-title">
+        <div class="sheet-head">
+          <h2 id="lab-title"></h2>
+          <p id="lab-blurb"></p>
+          <div class="try"><strong>Try this</strong><ul id="lab-try"></ul></div>
+        </div>
+
+        <figure class="figure figure-main panel">
+          <div class="canvas-wrap main"><canvas id="plot-main" role="img" aria-labelledby="lab-title"></canvas></div>
+          <figcaption><ul class="legend" id="legend"></ul></figcaption>
+        </figure>
+
+        <div class="lab-extra panel" id="lab-extra" hidden></div>
+
+        <form class="controls panel" id="controls" aria-label="Settings">
+          <div class="control-grid" id="control-grid"></div>
+          <div class="sample-row">
+            <button type="button" id="resample">New random run</button>
+            <p class="seed">Seed <span id="seed"></span>. Copy the page link to share this exact view.</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="secondary" aria-label="Supporting plots">
+        <figure class="figure panel">
+          <figcaption id="caption-a"></figcaption>
+          <div class="canvas-wrap"><canvas id="plot-a" role="img" aria-labelledby="caption-a"></canvas></div>
+        </figure>
+        <figure class="figure panel">
+          <figcaption id="caption-b"></figcaption>
+          <div class="canvas-wrap"><canvas id="plot-b" role="img" aria-labelledby="caption-b"></canvas></div>
+        </figure>
+      </section>
+
+      <section class="notes" aria-labelledby="notes-title">
+        <div class="panel">
+          <h3 id="notes-title">What's happening</h3>
+          <div id="notes"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="colophon">
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">About this playground</h2>
+      <p>Spiking neural networks (SNNs) are neural networks that communicate with spikes, short all-or-nothing pulses, like neurons in the
+      brain. They are studied in computational neuroscience and used on low-power neuromorphic chips. This playground teaches the core ideas
+      by letting you change them and see what happens.</p>
+      <ul>
+        <li><strong>One neuron:</strong> the leaky integrate-and-fire (LIF) model, its firing-rate formula (the F–I curve) and the effect of noise.</li>
+        <li><strong>Spike coding:</strong> how rate coding and latency coding turn an image into spike trains, and how many spikes each one costs.</li>
+        <li><strong>Train a network:</strong> a small SNN that learns to read digits with surrogate gradients and backpropagation through time.</li>
+      </ul>
+      <p>Everything runs in your browser in plain JavaScript, with no libraries: the network, its training and the optimizer are written from
+      scratch and checked by unit tests. The <a href="https://github.com/amanullah-rao/spiking-neural-network-playground">source code is on GitHub</a>
+      under the MIT license. Made by <a href="https://github.com/amanullah-rao">Amanullah</a>. Companion to
+      <a href="https://github.com/amanullah-rao/random-process-visualizer">Random processes, drawn live</a>.</p>
+    </section>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

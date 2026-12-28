@@ -17,7 +17,13 @@ const types = {
 
 http
   .createServer(async (req, res) => {
-    let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    } catch {
+      res.writeHead(400).end('Bad request');
+      return;
+    }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(root, path));
     if (!file.startsWith(root)) {
@@ -32,4 +38,4 @@ http
       res.writeHead(404).end('Not found');
     }
   })
-  .listen(port, () => console.log(`Serving on http://localhost:${port}`));
+  .listen(port, '127.0.0.1', () => console.log(`Serving on http://localhost:${port}`));

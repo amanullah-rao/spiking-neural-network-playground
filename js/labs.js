@@ -62,7 +62,7 @@ const neuron = {
   controls: [
     { key: 'I', label: 'Input strength (mV)', min: 0, max: 40, step: 0.5, value: 20, format: fixed(1) },
     { key: 'theta', label: 'Firing threshold (mV)', min: 5, max: 30, step: 0.5, value: 15, format: fixed(1) },
-    { key: 'tau', label: 'Leak speed, time constant τ (ms)', min: 2, max: 50, step: 1, value: 10, format: fixed(0) },
+    { key: 'tau', label: 'Time constant τ (ms), larger = slower leak', min: 2, max: 50, step: 1, value: 10, format: fixed(0) },
     { key: 'tref', label: 'Rest after a spike (ms)', min: 0, max: 10, step: 0.5, value: 2, format: fixed(1) },
     { key: 'sigma', label: 'Random noise (mV)', min: 0, max: 8, step: 0.5, value: 0, format: fixed(1) },
     { key: 'window', label: 'Time shown (ms)', min: 50, max: 500, step: 10, value: 200, format: fixed(0) },
@@ -169,6 +169,7 @@ const neuron = {
         ],
         ['theory', 'sim'],
       )}
+      <p>The simulation moves in steps of 0.1 ms, so at extreme rates (thousands of spikes per second) it reads lower than the formula.</p>
       <p><strong>Noise.</strong> ${
         p.sigma > 0
           ? `With ${fmt(p.sigma)} mV of noise the voltage jitters around the input level, so now and then it touches the threshold even when the
@@ -190,11 +191,11 @@ const coding = {
   name: 'Spike coding',
   summary: 'How an image is turned into spikes',
   blurb:
-    'A spiking network only understands spikes, so each pixel of an image has to become a pattern of spikes in time. There are two common ways to do it. Rate coding makes bright pixels fire often. Latency coding makes every pixel fire once, and bright pixels fire first.',
+    'A spiking network only understands spikes, so each pixel of an image has to become a pattern of spikes in time. There are two common ways to do it. Rate coding makes bright pixels fire often. Latency coding makes each pixel fire once at most, and bright pixels fire first.',
   tryThis: [
     'Switch the <b>coding method</b> between Rate and Latency and compare the spike patterns.',
-    'Raise the <b>peak firing rate</b>. Rate coding sends more spikes, and the counts get closer to the expected values.',
-    'Shorten the <b>time window</b>. Rate coding becomes unreliable, while latency coding still delivers every pixel.',
+    'Raise the <b>peak firing rate</b>. Rate coding sends more spikes, and the counts get closer to the expected values relative to their size.',
+    'Shorten the <b>time window</b>. Rate coding becomes unreliable, while latency coding still sends every pixel that is bright enough.',
   ],
   resampleLabel: 'New random spikes',
   controls: [
@@ -215,7 +216,7 @@ const coding = {
   legend: [{ color: 'signal', kind: 'bar', label: 'A spike from one pixel. Each row is one of the 35 pixels.' }],
   captions: {
     a: '',
-    b: '<strong>Total spikes sent</strong>Plain line: rate coding. Amber line: latency coding. Fewer spikes means less energy.',
+    b: '<strong>Total spikes sent</strong>Plain line: rate coding. Amber line: latency coding. On event-driven chips, fewer spikes roughly means less energy.',
   },
   extra: `<div class="input-preview">
       <canvas id="input-image" width="60" height="84" aria-label="The input digit"></canvas>
@@ -343,9 +344,9 @@ const coding = {
         ],
         ['theory', 'sim'],
       )}
-      <p><strong>Latency coding fires each pixel once.</strong> The brighter the pixel, the earlier its single spike. Pixels dimmer than 0.1
-      stay silent. Here the whole image takes ${cl[T - 1]} spikes, against ${cr[T - 1]} for rate coding. Fewer spikes means less energy, which is
-      why low-power brain-inspired (neuromorphic) chips are interested in this code. The catch: if one spike is lost or arrives late, the message
+      <p><strong>Latency coding fires each pixel once at most.</strong> The brighter the pixel, the earlier its single spike. Pixels dimmer than 0.1
+      stay silent. Here the whole image takes ${cl[T - 1]} spikes, against ${cr[T - 1]} for rate coding. On chips that only
+      spend energy when a spike arrives (neuromorphic hardware), fewer spikes roughly means less energy, which makes codes like this attractive. The catch: if one spike is lost or arrives late, the message
       changes.</p>`;
   },
 };
@@ -364,7 +365,8 @@ const network = {
   tryThis: [
     'Press <b>Train</b> and watch the accuracy climb from 10% (random guessing) to about 99% in a few seconds.',
     'Draw your own digit on the pad, or press <b>Add noise</b>, and see what the network reads.',
-    'Set <b>noise in training digits</b> to 0.20 or <b>surrogate steepness</b> to 20 and train again. Learning gets much harder.',
+    'Set <b>noise in the digits</b> to 0.20 and train again. The task gets much harder: even picking the most similar clean digit is right only about 93% of the time.',
+    'Set <b>surrogate steepness</b> to 20 and train again. Learning is slower and less steady, but it usually catches up.',
   ],
   resampleLabel: 'New starting weights',
   controls: [
@@ -373,10 +375,10 @@ const network = {
     { key: 'beta', label: 'Memory β (share of voltage kept each step)', min: 0.5, max: 0.99, step: 0.01, value: 0.9, format: fixed(2) },
     { key: 'slope', label: 'Surrogate steepness k', min: 1, max: 20, step: 1, value: 5, format: fixed(0) },
     { key: 'lr', label: 'Learning rate (step size)', min: 0.001, max: 0.05, step: 0.001, value: 0.01, format: fixed(3) },
-    { key: 'flip', label: 'Noise in training digits (share of pixels flipped)', min: 0, max: 0.2, step: 0.01, value: 0.05, format: fixed(2) },
+    { key: 'flip', label: 'Noise in the digits (share of pixels flipped)', min: 0, max: 0.2, step: 0.01, value: 0.05, format: fixed(2) },
   ],
   legend: [
-    { color: 'ink', kind: 'line', label: 'Accuracy on 200 digits it has never seen' },
+    { color: 'ink', kind: 'line', label: 'Test accuracy: 200 separately drawn noisy digits' },
     { color: 'graphite', kind: 'line', label: 'Accuracy during training' },
     { color: 'graphite', kind: 'dash', label: 'Random guessing (10%)' },
   ],
@@ -528,8 +530,8 @@ const network = {
           : 'Train';
     const done = tr.samplesSeen >= MAX_SAMPLES ? ' Training finished.' : '';
     $('#train-status').innerHTML = tr.samplesSeen === 0
-      ? `Not trained yet. Accuracy on unseen digits: <strong>${(100 * last.testAcc).toFixed(0)}%</strong>, about what random guessing gives.`
-      : `Seen <strong>${tr.samplesSeen.toLocaleString('en')}</strong> training digits. Accuracy on unseen digits:
+      ? `Not trained yet. Test accuracy: <strong>${(100 * last.testAcc).toFixed(0)}%</strong>, about what random guessing gives.`
+      : `Seen <strong>${tr.samplesSeen.toLocaleString('en')}</strong> training digits. Test accuracy:
         <strong>${(100 * last.testAcc).toFixed(1)}%</strong>.${done}`;
   },
 
@@ -557,7 +559,7 @@ const network = {
     const net = tr.net;
     const T = tr.opts.steps;
     const H = net.nHidden;
-    const { cache, probs, prediction } = tr.inspect(this.pad, this.seed + 99);
+    const { cache, prediction } = tr.inspect(this.pad, this.seed + 99);
 
     const outRow = (o) => H + 2 + o * 3;
     const hid = rasterPoints(cache.sH, T, H, (i) => i, (t) => t + 0.5);
@@ -604,7 +606,7 @@ const network = {
       ? 'Draw something on the pad.'
       : silent
         ? 'No output neuron fired, so the network has no answer. Draw more of a digit, or train it first.'
-        : `The network reads <strong class="answer">${prediction}</strong> with ${(100 * probs[prediction]).toFixed(0)}% confidence.`;
+        : `The network reads <strong class="answer">${prediction}</strong>: ${counts[prediction]} of ${counts.reduce((a, b) => a + b, 0)} output spikes voted for it.`;
   },
 
   notes() {
@@ -615,27 +617,32 @@ const network = {
     const nW = tr.net.W1.length + tr.net.W2.length;
     return `
       <p><strong>How the network sees a digit.</strong> Each lit pixel sends random spikes (rate coding from lab 2) for ${p.steps} time steps.
-      Every neuron works like the one in lab 1, in small time steps: it keeps a share <span class="math">β</span> of its voltage from the last
-      step, adds the input it receives, and fires when the voltage reaches 1.</p>
+      Every neuron is a simplified version of the one in lab 1, moving in steps: it keeps a share <span class="math">β</span> of its voltage from
+      the last step, adds the input it receives, and fires when the voltage reaches 1. Two things differ from lab 1: after a spike it loses 1
+      instead of dropping to zero, and it has no rest period.</p>
       <p class="display-math">voltage now = β · voltage before + weighted input spikes − 1 if it fired last step</p>
       <p><strong>How it learns.</strong> Training means adjusting the ${nW.toLocaleString('en')} connection weights so the right output neuron
       fires most. Normal neural networks do this with gradients: for each weight, which direction makes the answer better? A spike is an
       all-or-nothing jump, so it has no smooth slope to follow, and the usual method gets stuck.</p>
-      <p>The fix is called a <strong>surrogate gradient</strong>. The network still fires real spikes, but during learning it pretends each
-      spike was a smooth curve, <span class="math">1 / (1 + k·|voltage − 1|)²</span>, and uses that slope instead. The steepness
-      <span class="math">k</span> sets how sharp this pretend curve is. Make it very steep and almost no neuron gets a useful signal, so learning
-      stalls.</p>
+      <p>The fix is called a <strong>surrogate gradient</strong>. The network still fires real spikes. Only when working out
+      how to change the weights, the missing slope of a spike is replaced by a made-up one,
+      <span class="math">1 / (1 + k·|voltage − 1|)²</span>. It is largest when the voltage is close to the threshold and fades away from it. The
+      steepness <span class="math">k</span> sets how fast it fades. With a very steep one, few neurons get a useful signal at any moment, so
+      learning is slower and less steady.</p>
       ${compareTable(
         'Training so far',
         ['Value'],
         [
           ['Training digits seen', tr.samplesSeen.toLocaleString('en')],
-          ['Accuracy on unseen digits, start → now', `${(100 * first.testAcc).toFixed(1)}% → ${(100 * last.testAcc).toFixed(1)}%`],
+          ['Test accuracy, start → now', `${(100 * first.testAcc).toFixed(1)}% → ${(100 * last.testAcc).toFixed(1)}%`],
+          ['Baseline: pick the most similar clean digit', `${(100 * tr.baselineAcc).toFixed(1)}%`],
           ['Error during training (loss)', Number.isFinite(last.loss) ? last.loss.toFixed(3) : '—'],
           ['Network size', `35 → ${p.hidden} → 10 neurons, ${nW.toLocaleString('en')} weights`],
         ],
         ['sim'],
       )}
+      <p><strong>How to read the accuracy.</strong> Training and test digits are noisy copies of the same ten shapes, so at low noise many test
+      images also turn up in training. This is an easy task on purpose: the baseline in the table needs no learning at all and usually does as well or better. The point is to watch spikes learn, not to beat a record. The network knows only this one font, so your own drawings can fool it.</p>
       <p>Everything here, including the learning step, is written from scratch in plain JavaScript. The project’s tests check the hand-written
       learning maths against a direct numerical measurement.</p>`;
   },

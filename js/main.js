@@ -1,6 +1,7 @@
 import { labs } from './labs.js';
 import { Plot } from './plot.js';
 import { randomSeed } from './rng.js';
+import { formatHash, parseHash } from './route.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -12,36 +13,12 @@ const plots = {
 
 const state = { lab: null, params: {}, seed: 0 };
 
-function snap(control, value) {
-  if (control.type === 'choice') {
-    return control.options.some((o) => o.value === value) ? value : control.value;
-  }
-  const clamped = Math.min(control.max, Math.max(control.min, value));
-  const steps = Math.round((clamped - control.min) / control.step);
-  return Number((control.min + steps * control.step).toFixed(6));
-}
-
-/** Read "#lab-id?key=value&seed=123" into the current state. */
-function loadFromHash() {
-  const [id, query = ''] = location.hash.slice(1).split('?');
-  const lab = labs.find((l) => l.id === id) ?? labs[0];
-  const qs = new URLSearchParams(query);
-  const params = {};
-  for (const c of lab.controls) {
-    const v = parseFloat(qs.get(c.key));
-    params[c.key] = Number.isFinite(v) ? snap(c, v) : c.value;
-  }
-  const seed = parseInt(qs.get('seed'), 10);
-  state.lab = lab;
-  state.params = params;
-  state.seed = Number.isFinite(seed) && seed >= 0 ? seed : randomSeed();
+function setState({ lab, params, seed }) {
+  Object.assign(state, { lab, params, seed: seed ?? randomSeed() });
 }
 
 function writeHash() {
-  const qs = new URLSearchParams();
-  for (const c of state.lab.controls) qs.set(c.key, String(state.params[c.key]));
-  qs.set('seed', String(state.seed));
-  history.replaceState(null, '', `#${state.lab.id}?${qs}`);
+  history.replaceState(null, '', formatHash(state));
 }
 
 function buildNav() {
@@ -129,8 +106,11 @@ let mounted = null;
 
 function showLab() {
   const lab = state.lab;
-  if (mounted && mounted !== lab) mounted.unmount?.();
-  document.title = `${lab.name} · Spiking Neural Network Playground`;
+  // On first load keep the descriptive title from index.html, which search engines index.
+  if (mounted) {
+    mounted.unmount?.();
+    document.title = `${lab.name} · Spiking Neural Network Playground`;
+  }
   $('#lab-title').textContent = lab.name;
   $('#lab-blurb').textContent = lab.blurb;
   $('#lab-try').innerHTML = lab.tryThis.map((step) => `<li>${step}</li>`).join('');
@@ -174,9 +154,21 @@ $('#resample').addEventListener('click', () => {
 });
 
 window.addEventListener('hashchange', () => {
-  const previous = state.lab;
-  loadFromHash();
-  if (state.lab !== previous) showLab();
+  const next = parseHash(location.hash, labs);
+  // Not a lab, or a click on the lab that is already open: keep the current work.
+  if (!next || (next.bare && next.lab === state.lab)) {
+    writeHash();
+    return;
+  }
+  setState(next);
+  showLab();
+});
+
+// The skip link must move focus without going through the lab router.
+$('.skip').addEventListener('click', (e) => {
+  e.preventDefault();
+  $('#workspace').focus();
+  $('#workspace').scrollIntoView();
 });
 
 const redrawAll = () => Object.values(plots).forEach((p) => p.redraw());
@@ -187,5 +179,5 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 document.fonts?.ready.then(redrawAll);
 
 buildNav();
-loadFromHash();
+setState(parseHash(location.hash, labs) ?? parseHash(`#${labs[0].id}`, labs));
 showLab();

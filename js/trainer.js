@@ -1,7 +1,7 @@
 // Training loop for the digit classifier: noisy 5 × 7 digits, rate-coded into
 // spikes, fed to a 35 → hidden → 10 spiking network.
 
-import { makeDataset, noisyDigit, PIXELS } from './digits.js';
+import { makeDataset, nearestDigit, noisyDigit, PIXELS } from './digits.js';
 import { rateEncode } from './encoding.js';
 import { Rng } from './rng.js';
 import { Adam, Snn } from './snn.js';
@@ -26,7 +26,9 @@ export class Trainer {
     this.optim = new Adam([this.net.W1, this.net.W2], { lr: o.lr });
     this.rng = new Rng(o.seed + 1);
     this.testSet = makeDataset(o.testSize, o.flip, new Rng(o.seed + 2));
-    this.testRng = new Rng(o.seed + 3);
+    const { xs, ys } = this.testSet;
+    /** Test accuracy of simply picking the most similar clean digit. */
+    this.baselineAcc = xs.filter((x, k) => nearestDigit(x) === ys[k]).length / xs.length;
     this.samplesSeen = 0;
     this.history = []; // { samples, loss, trainAcc, testAcc }
     this.window = { loss: 0, correct: 0, n: 0 };
@@ -57,7 +59,11 @@ export class Trainer {
     this.samplesSeen += batch;
   }
 
-  /** Accuracy on the fixed held-out set (fresh spike draws each time). */
+  /**
+   * Accuracy on a fixed set of separately drawn noisy digits. They come from the same ten
+   * shapes as the training digits, so at low noise some are identical to training images.
+   * The spike draws are the same on every call, so the curve moves only when the weights do.
+   */
   testAccuracy() {
     const { xs, ys } = this.testSet;
     const rng = new Rng(this.opts.seed + 4);

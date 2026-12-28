@@ -28,6 +28,21 @@ export function noisyDigit(label, flip, rng) {
   return out;
 }
 
+/** Label of the clean digit that differs from img in the fewest pixels: a simple baseline to compare with. */
+export function nearestDigit(img) {
+  let best = 0;
+  let bestDiff = Infinity;
+  DIGITS.forEach((clean, label) => {
+    let diff = 0;
+    for (let i = 0; i < PIXELS; i++) diff += Math.abs(clean[i] - img[i]);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = label;
+    }
+  });
+  return best;
+}
+
 /** n labelled noisy samples, cycling through the ten digits. */
 export function makeDataset(n, flip, rng) {
   const xs = [];

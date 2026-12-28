@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blur, DIGITS, PIXELS } from '../js/digits.js';
+import { blur, DIGITS, nearestDigit, PIXELS } from '../js/digits.js';
 import { binomialPmf, latencyEncode, rateEncode, spikeCounts } from '../js/encoding.js';
 import { Rng } from '../js/rng.js';
 import { Snn } from '../js/snn.js';
@@ -113,4 +113,40 @@ test('training is reproducible from the seed', () => {
     return t.checkpoint();
   };
   assert.deepEqual(run(), run());
+});
+
+test('step neurons use the documented surrogate 1 / (1 + k·|u − θ|)²', () => {
+  const net = new Snn({ nIn: 1, nHidden: 1, nOut: 1, theta: 1, slope: 5 });
+  for (const [u, spike, slope] of [[1, 1, 1], [1.2, 1, 0.25], [0.8, 0, 0.25], [0.2, 0, 0.04]]) {
+    const [s, g] = net.fire(u);
+    assert.equal(s, spike);
+    assert.ok(Math.abs(g - slope) < 1e-12, `u=${u}: ${g}`);
+  }
+});
+
+test('the random stream is fixed, so shared links keep working', () => {
+  const rng = new Rng(1);
+  assert.deepEqual([rng.uniform(), rng.uniform(), rng.uniform()], [0.6270739405881613, 0.002735721180215478, 0.5274470399599522]);
+});
+
+test('changing the learning rate changes the next update and keeps the weights', () => {
+  const opts = { hidden: 8, steps: 10, beta: 0.9, theta: 1, slope: 5, lr: 0.01, flip: 0.05, rate: 0.6, seed: 2 };
+  const step = (lr) => {
+    const t = new Trainer(opts);
+    t.trainBatch();
+    const before = t.net.W2.slice();
+    t.setLearningRate(lr);
+    assert.deepEqual(t.net.W2, before);
+    t.trainBatch();
+    return t.net.W2.reduce((sum, w, i) => sum + Math.abs(w - before[i]), 0);
+  };
+  assert.ok(Math.abs(step(0.05) / step(0.01) - 5) < 1e-6);
+});
+
+test('the template baseline solves clean digits and gets worse with noise', () => {
+  DIGITS.forEach((img, label) => assert.equal(nearestDigit(img), label));
+  const opts = { hidden: 8, steps: 10, beta: 0.9, theta: 1, slope: 5, lr: 0.01, rate: 0.6, seed: 3 };
+  assert.equal(new Trainer({ ...opts, flip: 0 }).baselineAcc, 1);
+  const noisy = new Trainer({ ...opts, flip: 0.2 }).baselineAcc;
+  assert.ok(noisy > 0.8 && noisy < 1, `noisy baseline ${noisy}`);
 });

@@ -63,11 +63,10 @@
       <h1>Spiking Neural Network Playground</h1>
       <p class="lede">Learn how brain-like neural networks work in three short labs: one neuron, turning images into spikes, and training a network.</p>
     </div>
-    <ul class="key" aria-label="Colour key used in every plot">
+    <ul class="key" aria-label="Colours that mean the same in every lab">
       <li><span class="k spike" aria-hidden="true"></span>Spike</li>
       <li><span class="k sim" aria-hidden="true"></span>Simulation</li>
       <li><span class="k theory" aria-hidden="true"></span>Formula prediction</li>
-      <li><span class="k input" aria-hidden="true"></span>Input</li>
     </ul>
   </header>
 
@@ -79,11 +78,10 @@
         <div class="sheet-head">
           <h2 id="lab-title"></h2>
           <p id="lab-blurb"></p>
-          <div class="try"><strong>Try this</strong><ul id="lab-try"></ul></div>
         </div>
 
         <figure class="figure figure-main panel">
-          <div class="canvas-wrap main"><canvas id="plot-main" role="img" aria-labelledby="lab-title"></canvas></div>
+          <div class="canvas-wrap main"><canvas id="plot-main" role="img"></canvas></div>
           <figcaption><ul class="legend" id="legend"></ul></figcaption>
         </figure>
 
@@ -96,14 +94,16 @@
             <p class="seed">Seed <span id="seed"></span>. Copy the page link to share these settings.</p>
           </div>
         </form>
+
+        <div class="try"><strong>Try this</strong><ul id="lab-try"></ul></div>
       </section>
 
       <section class="secondary" aria-label="Supporting plots">
-        <figure class="figure panel">
+        <figure class="figure panel figure-a">
           <figcaption id="caption-a"></figcaption>
           <div class="canvas-wrap"><canvas id="plot-a" role="img" aria-labelledby="caption-a"></canvas></div>
         </figure>
-        <figure class="figure panel">
+        <figure class="figure panel figure-b">
           <figcaption id="caption-b"></figcaption>
           <div class="canvas-wrap"><canvas id="plot-b" role="img" aria-labelledby="caption-b"></canvas></div>
         </figure>
@@ -135,6 +135,8 @@
       <a href="https://github.com/amanullah-rao/random-process-visualizer">Random processes, drawn live</a>.</p>
     </section>
   </footer>
+
+  <p class="visually-hidden" id="live" role="status"></p>
 
   <script type="module" src="js/main.js"></script>
 </body>

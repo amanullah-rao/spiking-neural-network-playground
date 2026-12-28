@@ -1,6 +1,6 @@
 {
   "name": "spiking-neural-network-playground",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Interactive spiking neural network playground: a leaky integrate-and-fire neuron, spike encoding, and a small SNN trained with surrogate gradients, all in the browser.",
   "type": "module",
   "private": true,

@@ -920,3 +920,290 @@ button.small.digit {
     transform: none;
   }
 }
+
+/* ======================================================================== */
+/* Lab layouts: settings and results stay on one screen                      */
+/* ======================================================================== */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.masthead {
+  padding: 1.25rem 1.5rem 1rem;
+  align-items: center;
+}
+
+.masthead,
+.layout,
+.colophon {
+  max-width: 88rem;
+}
+
+.masthead h1 {
+  margin-bottom: 0.15rem;
+}
+
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.sheet-head,
+.controls,
+.lab-extra,
+.try {
+  margin: 0;
+}
+
+.sheet-head > p,
+.try {
+  max-width: none;
+}
+
+.sheet-head > p {
+  font-size: var(--step-0);
+  max-width: 100ch;
+}
+
+.legend {
+  padding-left: 0;
+}
+
+/* Lab 3: its pieces are placed one by one, so the curve, pad and votes sit side by side. */
+main[data-lab='train'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'head' 'bar' 'plot' 'pad' 'votes' 'settings' 'raster' 'fields' 'try' 'notes';
+  gap: 1rem;
+}
+
+main[data-lab='train'] :is(.sheet, .lab-extra, .trainer, .trainer-grid, .secondary) {
+  display: contents;
+}
+
+main[data-lab='train'] .sheet-head { grid-area: head; }
+main[data-lab='train'] .trainer-bar { grid-area: bar; }
+main[data-lab='train'] .figure-main { grid-area: plot; }
+main[data-lab='train'] .pad-block { grid-area: pad; }
+main[data-lab='train'] .figure-b { grid-area: votes; }
+main[data-lab='train'] .controls { grid-area: settings; }
+main[data-lab='train'] .figure-a { grid-area: raster; }
+main[data-lab='train'] .fields-block { grid-area: fields; }
+main[data-lab='train'] .try { grid-area: try; }
+main[data-lab='train'] .notes { grid-area: notes; margin: 0; }
+
+.trainer-bar,
+.pad-block,
+.fields-block {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.9rem 1.1rem;
+  margin: 0;
+}
+
+main[data-lab='train'] .canvas-wrap.main {
+  height: 17rem;
+}
+
+@media (min-width: 64rem) {
+  .sheet {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    grid-template-areas: 'head head' 'plot settings' 'extra extra' 'try try';
+  }
+
+  .sheet-head { grid-area: head; }
+  .figure-main { grid-area: plot; }
+  .controls { grid-area: settings; }
+  .lab-extra { grid-area: extra; }
+  .try { grid-area: try; }
+
+  main:not([data-lab='train']) .control-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+
+  main[data-lab='train'] {
+    grid-template-columns: minmax(0, 1.5fr) 14rem minmax(0, 1fr);
+    grid-template-areas:
+      'head head head'
+      'bar bar bar'
+      'plot pad votes'
+      'settings settings raster'
+      'fields fields fields'
+      'try try try'
+      'notes notes notes';
+  }
+}
+
+/* Phones and tablets: the plot stays in view while you move the sliders. */
+@media (max-width: 63.99rem) {
+  main:not([data-lab='train']) .figure-main {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  main:not([data-lab='train']) .canvas-wrap.main {
+    height: 14rem;
+  }
+
+  main:not([data-lab='train']) .controls {
+    order: 1;
+  }
+
+  main:not([data-lab='train']) :is(.lab-extra, .try) {
+    order: 2;
+  }
+}
+
+@media (max-width: 56rem) {
+  .process-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .process-list a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    min-height: 2.75rem;
+    padding: 0.4rem;
+    text-align: center;
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+
+  .process-list .num {
+    display: none;
+  }
+
+  .process-list .name {
+    font-size: var(--step--1);
+  }
+}
+
+/* ---- Contrast and touch ------------------------------------------------ */
+
+:root {
+  --ochre: #8f5e14;
+  --control: #7b8696;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ochre: #e9b44c;
+    --control: #7886a0;
+  }
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  background: var(--control);
+}
+
+input[type='range']::-moz-range-track {
+  background: var(--control);
+}
+
+.segmented {
+  box-shadow: inset 0 0 0 1px var(--control);
+}
+
+.segmented input:checked + span {
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: none;
+}
+
+.pad {
+  background: var(--control);
+  gap: 1px;
+  padding: 1px;
+  touch-action: none;
+  user-select: none;
+}
+
+.pad .cell {
+  border-radius: 0;
+  touch-action: none;
+}
+
+.pad .cell:focus-visible {
+  outline-offset: -3px;
+}
+
+button.small {
+  box-shadow: inset 0 0 0 1px var(--control);
+}
+
+@media (pointer: coarse) {
+  .pad {
+    grid-template-columns: repeat(5, 2.75rem);
+    grid-auto-rows: 2.75rem;
+  }
+
+  .pad-tools {
+    max-width: 15rem;
+  }
+
+  button.small,
+  button.small.digit {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+.lede {
+  max-width: 80ch;
+}
+
+/* Plots fill their panel when a neighbour in the same row is taller. */
+@media (min-width: 64rem) {
+  .figure-main,
+  main[data-lab='train'] :is(.figure-a, .figure-b) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .figure-main .canvas-wrap.main,
+  main[data-lab='train'] :is(.figure-a, .figure-b) .canvas-wrap {
+    flex: 1 1 17rem;
+    height: auto;
+    min-height: 17rem;
+  }
+
+  .canvas-wrap canvas {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* Small laptops: three columns would squeeze the votes, so they get their own row. */
+@media (min-width: 64rem) and (max-width: 77.99rem) {
+  main[data-lab='train'] {
+    grid-template-columns: minmax(0, 1fr) 14rem;
+    grid-template-areas:
+      'head head'
+      'bar bar'
+      'plot pad'
+      'votes votes'
+      'settings settings'
+      'raster raster'
+      'fields fields'
+      'try try'
+      'notes notes';
+  }
+
+  main[data-lab='train'] .figure-b .canvas-wrap {
+    flex-basis: 12rem;
+    min-height: 12rem;
+  }
+}

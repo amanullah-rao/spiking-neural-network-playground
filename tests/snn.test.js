@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blur, DIGITS, nearestDigit, PIXELS } from '../js/digits.js';
+import { blur, DIGITS, nearestDigit, PIXELS, SHAPES, shiftSideways, UNTRAINED_SHAPES } from '../js/digits.js';
 import { binomialPmf, latencyEncode, rateEncode, spikeCounts } from '../js/encoding.js';
 import { Rng } from '../js/rng.js';
 import { Snn } from '../js/snn.js';
@@ -143,10 +143,23 @@ test('changing the learning rate changes the next update and keeps the weights',
   assert.ok(Math.abs(step(0.05) / step(0.01) - 5) < 1e-6);
 });
 
-test('the template baseline solves clean digits and gets worse with noise', () => {
-  DIGITS.forEach((img, label) => assert.equal(nearestDigit(img), label));
+test('the template baseline solves known shapes and gets worse with noise', () => {
+  SHAPES.forEach((list, label) => list.forEach((img) => assert.equal(nearestDigit(img), label)));
   const opts = { hidden: 8, steps: 10, beta: 0.9, theta: 1, slope: 5, lr: 0.01, rate: 0.6, seed: 3 };
-  assert.equal(new Trainer({ ...opts, flip: 0 }).baselineAcc, 1);
+  const clean = new Trainer({ ...opts, flip: 0 }).baselineAcc;
   const noisy = new Trainer({ ...opts, flip: 0.2 }).baselineAcc;
-  assert.ok(noisy > 0.8 && noisy < 1, `noisy baseline ${noisy}`);
+  assert.ok(clean > 0.85 && noisy < clean && noisy > 0.5, `${clean} vs ${noisy}`);
+});
+
+test('untrained shapes never appear in training, not even moved sideways', () => {
+  const key = (img) => img.join('');
+  const known = new Set(SHAPES.flat().flatMap((s) => [-1, 0, 1].map((dx) => key(shiftSideways(s, dx)))));
+  assert.equal(UNTRAINED_SHAPES.flat().length, 20);
+  for (const s of [...SHAPES.flat(), ...UNTRAINED_SHAPES.flat()]) assert.equal(s.length, PIXELS);
+  for (const s of UNTRAINED_SHAPES.flat()) assert.ok(!known.has(key(s)));
+});
+
+test('moving a shape sideways never cuts it off', () => {
+  const lit = (img) => img.reduce((a, b) => a + b, 0);
+  for (const s of SHAPES.flat()) for (const dx of [-1, 1]) assert.equal(lit(shiftSideways(s, dx)), lit(s));
 });

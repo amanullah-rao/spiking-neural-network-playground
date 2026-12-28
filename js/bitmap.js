@@ -47,7 +47,8 @@ export function drawImage(canvas, values) {
 export function drawWeightGrid(canvas, W, count, nIn) {
   const { ctx, w } = fitCanvas(canvas);
   const c = colors();
-  const cols = Math.min(count, 16);
+  if (w === 0) return undefined;
+  const cols = Math.min(count, w < 420 ? 8 : 16);
   const gap = 6;
   const tileW = (w - gap * (cols - 1)) / cols;
   const cell = tileW / WIDTH;

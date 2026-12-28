@@ -14,7 +14,7 @@ It is plain JavaScript and the canvas API: no framework, no build step, no machi
 | --- | --- | --- |
 | **1. One neuron** | Move the input, threshold, leak, refractory period and noise | A leaky integrate-and-fire (LIF) neuron. The simulated firing rate is plotted against the closed-form F–I curve `f(I) = 1 / (t_ref + τ·ln(I / (I − θ)))`, with a histogram of inter-spike intervals. Noise lets the neuron fire below threshold and smooths the curve's corner. |
 | **2. Spike coding** | Pick a digit, a code, a rate and a window | How pixels become spikes. **Rate coding** (Bernoulli spikes, with counts checked against the binomial distribution) against **latency coding** (at most one spike per pixel, brighter first), and how many spikes each one spends. |
-| **3. Train a network** | Press Train, change the architecture, draw your own digit | A 35 → hidden → 10 network of LIF neurons learns noisy 5 × 7 digits with **surrogate gradients** and backpropagation through time. Watch accuracy climb to about 99%, see the spike raster for the digit you drew, and the hidden neurons' receptive fields take shape. |
+| **3. Train a network** | Press Train, change the architecture, draw your own digit | A 35 → hidden → 10 network of LIF neurons learns noisy 5 × 7 digits with **surrogate gradients** and backpropagation through time. Watch accuracy climb to about 95%, compare it with shapes the network never trained on, see the spike raster for the digit you drew, and the hidden neurons' receptive fields take shape. |
 
 ### The training method
 
@@ -25,9 +25,16 @@ u[t] = β·u[t−1] + W·s_in[t] − θ·s[t−1]
 s[t] = H(u[t] − θ)
 ```
 
-The step function `H` has no useful derivative, so the backward pass replaces its derivative with the fast-sigmoid surrogate `1 / (1 + k·|u − θ|)²` (Zenke & Ganguli, 2018; Neftci, Mostafa & Zenke, 2019) and runs BPTT, without passing gradients through the reset term. The output is the spike count of each output neuron, trained with softmax cross-entropy and Adam. With the defaults (32 hidden neurons, 20 time steps), the network reaches about 99% test accuracy within a few thousand samples, in a few seconds.
+The step function `H` has no useful derivative, so the backward pass replaces its derivative with the fast-sigmoid surrogate `1 / (1 + k·|u − θ|)²` (Zenke & Ganguli, 2018; Neftci, Mostafa & Zenke, 2019) and runs BPTT, without passing gradients through the reset term. The output is the spike count of each output neuron, trained with softmax cross-entropy and Adam. 
 
-That number needs context. The digits are synthetic: training and test images are separately drawn noisy copies of the same ten bitmaps, so at low noise many test images also appear in training, and picking the most similar clean digit already scores about 100%. The lab shows that baseline next to the network. The task is meant for watching a spiking network learn, not as a benchmark.
+The digits are synthetic. Each one has four or five hand-made shapes for training, moved sideways by up to a pixel, with noisy pixels. With the defaults (32 hidden neurons, 20 time steps) five seeds gave, after 16,000 training digits:
+
+| | Network | Picking the most similar known shape |
+| --- | --- | --- |
+| Test digits, drawn like the training ones | 92–97% | 88–93% |
+| 20 shapes never used in training | 70–77% | 69–73% |
+
+The second row is the honest one for your own drawings: about one in four is still misread. Some test digits in the first row also appear in training. This is a teaching task, not a benchmark.
 
 ### Reproducible figures
 
@@ -80,7 +87,8 @@ sitemap.xml         sitemap for search engines
 css/style.css       graph-paper theme, blueprint theme in dark mode
 js/lif.js           LIF simulation and closed-form rate, interval and time-to-threshold
 js/encoding.js      rate and latency spike coding, binomial pmf
-js/digits.js        5 × 7 digit font, noisy samples, blur
+js/shapes.js        5 × 7 digit shapes, for training and held back
+js/digits.js        noisy samples, untrained shapes, baseline, blur
 js/snn.js           two-layer spiking network, surrogate-gradient BPTT, Adam
 js/trainer.js       training loop, held-out evaluation, inspection of one input
 js/labs.js          controls, plots and notes for each lab

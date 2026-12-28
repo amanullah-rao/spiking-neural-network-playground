@@ -1,7 +1,7 @@
 // Training loop for the digit classifier: noisy 5 × 7 digits, rate-coded into
 // spikes, fed to a 35 → hidden → 10 spiking network.
 
-import { makeDataset, nearestDigit, noisyDigit, PIXELS } from './digits.js';
+import { drawDigit, makeDataset, makeUntrainedSet, nearestDigit, PIXELS } from './digits.js';
 import { rateEncode } from './encoding.js';
 import { Rng } from './rng.js';
 import { Adam, Snn } from './snn.js';
@@ -26,11 +26,14 @@ export class Trainer {
     this.optim = new Adam([this.net.W1, this.net.W2], { lr: o.lr });
     this.rng = new Rng(o.seed + 1);
     this.testSet = makeDataset(o.testSize, o.flip, new Rng(o.seed + 2));
-    const { xs, ys } = this.testSet;
-    /** Test accuracy of simply picking the most similar clean digit. */
-    this.baselineAcc = xs.filter((x, k) => nearestDigit(x) === ys[k]).length / xs.length;
+    /** Shapes that never appear in training. */
+    this.untrainedSet = makeUntrainedSet(o.flip, new Rng(o.seed + 3));
+    /** Accuracy of simply picking the most similar known shape, on both sets. */
+    const baseline = ({ xs, ys }) => xs.filter((x, k) => nearestDigit(x) === ys[k]).length / xs.length;
+    this.baselineAcc = baseline(this.testSet);
+    this.baselineNewAcc = baseline(this.untrainedSet);
     this.samplesSeen = 0;
-    this.history = []; // { samples, loss, trainAcc, testAcc }
+    this.history = []; // { samples, loss, trainAcc, testAcc, newAcc }
     this.window = { loss: 0, correct: 0, n: 0 };
   }
 
@@ -49,7 +52,7 @@ export class Trainer {
     const grads = this.net.newGrads();
     for (let b = 0; b < batch; b++) {
       const label = Math.floor(this.rng.uniform() * 10);
-      const x = this.encode(noisyDigit(label, flip, this.rng), this.rng);
+      const x = this.encode(drawDigit(label, flip, this.rng), this.rng);
       const cache = this.net.forward(x, steps);
       this.window.loss += this.net.backward(cache, label, grads);
       this.window.correct += this.net.predict(cache) === label ? 1 : 0;
@@ -60,12 +63,11 @@ export class Trainer {
   }
 
   /**
-   * Accuracy on a fixed set of separately drawn noisy digits. They come from the same ten
-   * shapes as the training digits, so at low noise some are identical to training images.
+   * Accuracy on a fixed set. The default set is drawn like the training images, so at low
+   * noise some of it also appears in training; untrainedSet holds shapes that never do.
    * The spike draws are the same on every call, so the curve moves only when the weights do.
    */
-  testAccuracy() {
-    const { xs, ys } = this.testSet;
+  testAccuracy({ xs, ys } = this.testSet) {
     const rng = new Rng(this.opts.seed + 4);
     let correct = 0;
     for (let k = 0; k < xs.length; k++) {
@@ -83,6 +85,7 @@ export class Trainer {
       loss: w.n ? w.loss / w.n : NaN,
       trainAcc: w.n ? w.correct / w.n : NaN,
       testAcc: this.testAccuracy(),
+      newAcc: this.testAccuracy(this.untrainedSet),
     };
     this.history.push(point);
     this.window = { loss: 0, correct: 0, n: 0 };

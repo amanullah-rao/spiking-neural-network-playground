@@ -1,7 +1,7 @@
 // One entry per lab: its controls, how to draw it, and the notes under the plots.
 
 import { drawImage, drawWeightGrid } from './bitmap.js';
-import { blur, DIGITS, PIXELS } from './digits.js';
+import { blur, DIGITS, HEIGHT, PIXELS, WIDTH } from './digits.js';
 import { binomialPmf, latencyEncode, latencyStep, rateEncode, spikeCounts } from './encoding.js';
 import { intervals, lifIsi, lifRate, lifTimeToThreshold, meanStd, simulateLif } from './lif.js';
 import { Rng } from './rng.js';
@@ -78,6 +78,10 @@ const neuron = {
     b: '<strong>Time between spikes</strong>How long the neuron waits between spikes over 3 seconds. Blue line: the formula, without noise.',
   },
 
+  mount(ctx) {
+    this.ctx = ctx;
+  },
+
   update(p, seed, plots, { animate }) {
     const base = { theta: p.theta, tau: p.tau, tref: p.tref, sigma: p.sigma };
     const trace = simulateLif({ ...base, I: p.I, duration: p.window, rng: new Rng(seed) });
@@ -120,7 +124,7 @@ const neuron = {
       xLabel: 'Input strength (mV)',
       yLabel: 'Spikes per second',
       layers: [
-        { type: 'vline', x: p.theta, color: 'signal', dash: [3, 4], alpha: 0.5 },
+        { type: 'vline', x: p.theta, color: 'signal', dash: [3, 4] },
         { type: 'line', x: fine, y: theory, color: 'cobalt', width: 2.2 },
         { type: 'points', x: Is, y: simRates, color: 'ink', r: 2.6 },
         { type: 'points', x: [p.I], y: [simRate], color: 'signal', r: 6.5, ring: true, width: 2 },
@@ -144,6 +148,10 @@ const neuron = {
     } else {
       plots.b.render({ x: [0, 100], y: [0, 1], xLabel: 'Time between spikes (ms)', yLabel: 'Share of all gaps', layers: [] });
     }
+
+    this.ctx.setSummary(
+      `Voltage over ${p.window} ms with ${trace.spikes.length} spikes. Firing rate ${fmt(simRate, 0)} spikes per second in simulation, ${fmt(theoryRate, 0)} from the formula.`,
+    );
 
     const cv = stats.mean > 0 ? stats.std / stats.mean : NaN;
     const ttt = lifTimeToThreshold({ ...base, I: p.I });
@@ -219,7 +227,7 @@ const coding = {
     b: '<strong>Total spikes sent</strong>Plain line: rate coding. Amber line: latency coding. On event-driven chips, fewer spikes roughly means less energy.',
   },
   extra: `<div class="input-preview">
-      <canvas id="input-image" width="60" height="84" aria-label="The input digit"></canvas>
+      <canvas id="input-image" width="60" height="84" role="img" aria-label="The input digit"></canvas>
       <p>This is the input image: a 5 × 7 pixel digit, slightly blurred so that pixels have different brightness. Each of its 35 pixels
       becomes one input neuron, and one row in the plot above, reading from the top-left pixel to the bottom-right.</p>
     </div>`,
@@ -307,6 +315,9 @@ const coding = {
     };
     const cr = cumulative(rateX);
     const cl = cumulative(latX);
+    this.ctx.setSummary(
+      `Spikes from 35 pixels over ${T} ms for the digit ${p.digit}, ${isRate ? 'rate' : 'latency'} coding: ${(isRate ? cr : cl)[T - 1]} spikes.`,
+    );
     const steps = Array.from({ length: T }, (_, t) => t + 1);
     plots.b.render({
       x: [0, T],
@@ -363,10 +374,10 @@ const network = {
   blurb:
     'A small network of spiking neurons learns to recognise small 5 × 7 pixel digits: 35 input neurons (one per pixel), a hidden layer, and 10 output neurons, one per digit. Whichever output neuron fires most is the network’s answer.',
   tryThis: [
-    'Press <b>Train</b> and watch the accuracy climb from 10% (random guessing) to about 99% in a few seconds.',
-    'Draw your own digit on the pad, or press <b>Add noise</b>, and see what the network reads.',
-    'Set <b>noise in the digits</b> to 0.20 and train again. The task gets much harder: even picking the most similar clean digit is right only about 93% of the time.',
-    'Set <b>surrogate steepness</b> to 20 and train again. Learning is slower and less steady, but it usually catches up.',
+    'Press <b>Train</b> and watch the accuracy climb from 10% (random guessing) to about 95% in roughly ten seconds.',
+    'Draw your own digit on the pad: click or drag. The amber line shows how often it reads shapes it was never trained on.',
+    'Set <b>noise in the digits</b> to 0.20 and train again. The task gets much harder: expect roughly 60% instead of 95%.',
+    'Set <b>surrogate steepness</b> to 20 and train again. Learning is much slower and often ends lower. The previous run stays as a faint line, so you can compare.',
   ],
   resampleLabel: 'New starting weights',
   controls: [
@@ -378,8 +389,9 @@ const network = {
     { key: 'flip', label: 'Noise in the digits (share of pixels flipped)', min: 0, max: 0.2, step: 0.01, value: 0.05, format: fixed(2) },
   ],
   legend: [
-    { color: 'ink', kind: 'line', label: 'Test accuracy: 200 separately drawn noisy digits' },
-    { color: 'graphite', kind: 'line', label: 'Accuracy during training' },
+    { color: 'ink', kind: 'line', label: 'Test digits, written like the training ones' },
+    { color: 'ochre', kind: 'line', label: 'New shapes, never trained on' },
+    { color: 'graphite', kind: 'line', label: 'Training digits' },
     { color: 'graphite', kind: 'dash', label: 'Random guessing (10%)' },
   ],
   captions: {
@@ -390,13 +402,13 @@ const network = {
       <div class="trainer-bar">
         <button type="button" id="train-toggle">Train</button>
         <button type="button" id="train-reset" class="secondary-button">Start over</button>
-        <p class="status" id="train-status" aria-live="polite"></p>
+        <p class="status" id="train-status"></p>
       </div>
       <div class="trainer-grid">
         <div class="pad-block">
           <h3>Draw a digit</h3>
-          <div class="pad" id="pad" role="group" aria-label="5 by 7 drawing pad"></div>
-          <div class="pad-tools" id="pad-digits" aria-label="Load a digit"></div>
+          <div class="pad" id="pad" role="group" aria-label="Drawing pad, 7 rows of 5 pixels. Arrow keys move, space draws."></div>
+          <div class="pad-tools" id="pad-digits" role="group" aria-label="Load a digit"></div>
           <div class="pad-tools">
             <button type="button" class="small" id="pad-noise">Add noise</button>
             <button type="button" class="small" id="pad-clear">Clear</button>
@@ -405,7 +417,7 @@ const network = {
         </div>
         <div class="fields-block">
           <h3>What each hidden neuron looks for</h3>
-          <canvas id="fields" aria-label="Input weights of the hidden neurons"></canvas>
+          <canvas id="fields" role="img" aria-label="Input weights of the hidden neurons"></canvas>
           <p class="hint">Each tile is one hidden neuron, drawn as a 5 × 7 image of its connections. <span class="pos">Blue</span> pixels make
           it more likely to fire, <span class="neg">amber</span> pixels hold it back. They start random and change as the network learns
           which pixels tell the digits apart.</p>
@@ -422,14 +434,57 @@ const network = {
     const pad = $('#pad');
     pad.innerHTML = Array.from(
       { length: PIXELS },
-      (_, i) => `<button type="button" class="cell" data-i="${i}" aria-label="Pixel ${i + 1}"></button>`,
+      (_, i) => `<button type="button" class="cell" data-i="${i}" tabindex="${i === 0 ? 0 : -1}"
+        aria-label="Row ${Math.floor(i / WIDTH) + 1}, column ${(i % WIDTH) + 1}"></button>`,
     ).join('');
+    // Click or drag to draw. The first pixel decides whether the stroke draws or erases.
+    let stroke = null;
+    let last = null;
+    const paint = (el) => {
+      const cell = el?.closest?.('#pad .cell');
+      if (!cell || this.pad[cell.dataset.i] === stroke) return;
+      this.pad[cell.dataset.i] = stroke;
+      this.drawInspection();
+    };
+    pad.addEventListener('pointerdown', (e) => {
+      const cell = e.target.closest('.cell');
+      if (!cell || e.button !== 0) return;
+      stroke = this.pad[cell.dataset.i] > 0.5 ? 0 : 1;
+      last = [e.clientX, e.clientY];
+      paint(cell);
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (stroke === null || !e.buttons) return;
+      // Fill in the cells a fast stroke jumps over.
+      const [x0, y0] = last;
+      last = [e.clientX, e.clientY];
+      const n = Math.max(1, Math.ceil(Math.hypot(last[0] - x0, last[1] - y0) / 8));
+      for (let k = 1; k <= n; k++) {
+        paint(document.elementFromPoint(x0 + ((last[0] - x0) * k) / n, y0 + ((last[1] - y0) * k) / n));
+      }
+    });
     pad.addEventListener('click', (e) => {
       const cell = e.target.closest('.cell');
-      if (!cell) return;
+      // A click without a pointer stroke comes from the keyboard or a screen reader.
+      if (cell && stroke === null) {
+        stroke = this.pad[cell.dataset.i] > 0.5 ? 0 : 1;
+        paint(cell);
+      }
+      stroke = null;
+      this.announceVerdict();
+    });
+    pad.addEventListener('keydown', (e) => {
+      const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      const cell = e.target.closest('.cell');
+      if (!move || !cell) return;
+      e.preventDefault();
       const i = Number(cell.dataset.i);
-      this.pad[i] = this.pad[i] > 0.5 ? 0 : 1;
-      this.drawInspection();
+      const c = Math.min(WIDTH - 1, Math.max(0, (i % WIDTH) + move[0]));
+      const r = Math.min(HEIGHT - 1, Math.max(0, Math.floor(i / WIDTH) + move[1]));
+      const next = pad.children[r * WIDTH + c];
+      cell.tabIndex = -1;
+      next.tabIndex = 0;
+      next.focus();
     });
     $('#pad-digits').innerHTML = DIGITS.map((_, d) => `<button type="button" class="small digit" data-d="${d}">${d}</button>`).join('');
     $('#pad-digits').addEventListener('click', (e) => {
@@ -437,10 +492,12 @@ const network = {
       if (!b) return;
       this.pad = Float64Array.from(DIGITS[Number(b.dataset.d)]);
       this.drawInspection();
+      this.announceVerdict();
     });
     $('#pad-noise').addEventListener('click', () => {
       for (let i = 0; i < PIXELS; i++) if (Math.random() < 0.08) this.pad[i] = 1 - this.pad[i];
       this.drawInspection();
+      this.announceVerdict();
     });
     $('#pad-clear').addEventListener('click', () => {
       this.pad.fill(0);
@@ -453,13 +510,20 @@ const network = {
     });
   },
 
+  announceVerdict() {
+    this.ctx.announce(this.ctx.$('#verdict').textContent);
+  },
+
   unmount() {
     this.pause();
     this.trainer = null;
+    this.previous = null;
   },
 
   reset(p, seed) {
     this.pause();
+    // Keep the last real run as a faint line, so two settings can be compared.
+    if (this.trainer?.history.length > 5) this.previous = this.trainer.history;
     this.params = { ...p };
     this.seed = seed;
     this.trainer = new Trainer({
@@ -479,6 +543,7 @@ const network = {
   start() {
     if (this.trainer.samplesSeen >= MAX_SAMPLES) this.reset(this.params, this.seed);
     this.running = true;
+    this.ctx.announce('Training started.');
     let batches = 0;
     const frame = () => {
       if (!this.running) return;
@@ -486,11 +551,12 @@ const network = {
       // instead of finishing in under one (the network trains at several thousand samples/s).
       for (let k = 0; k < BATCHES_PER_FRAME; k++) {
         this.trainer.trainBatch();
-        if (++batches % 4 === 0) this.trainer.checkpoint();
+        if (++batches % 8 === 0) this.trainer.checkpoint();
       }
       if (this.trainer.samplesSeen >= MAX_SAMPLES) {
         this.trainer.checkpoint();
         this.pause();
+        this.ctx.announce(this.ctx.$('#train-status').textContent);
       }
       this.drawAll();
       if (this.running) this.raf = requestAnimationFrame(frame);
@@ -532,18 +598,24 @@ const network = {
     $('#train-status').innerHTML = tr.samplesSeen === 0
       ? `Not trained yet. Test accuracy: <strong>${(100 * last.testAcc).toFixed(0)}%</strong>, about what random guessing gives.`
       : `Seen <strong>${tr.samplesSeen.toLocaleString('en')}</strong> training digits. Test accuracy:
-        <strong>${(100 * last.testAcc).toFixed(1)}%</strong>.${done}`;
+        <strong>${(100 * last.testAcc).toFixed(1)}%</strong>. New shapes: <strong>${(100 * last.newAcc).toFixed(0)}%</strong>.${done}`;
+    this.ctx.setSummary(
+      `Accuracy against training digits seen. Now at ${tr.samplesSeen} digits: ${(100 * last.testAcc).toFixed(0)}% on test digits, ${(100 * last.newAcc).toFixed(0)}% on new shapes.`,
+    );
   },
 
   drawAll() {
     const tr = this.trainer;
     const h = tr.history;
     const xs = h.map((pt) => pt.samples);
-    const xMax = Math.max(2000, xs[xs.length - 1] * 1.05);
+    const prev = this.previous ?? [];
+    const xMax = Math.max(2000, xs[xs.length - 1] * 1.05, prev.at(-1)?.samples ?? 0);
     const trainPts = h.filter((pt) => Number.isFinite(pt.trainAcc));
     const layers = [
       { type: 'hline', y: 10, color: 'graphite', dash: [5, 4] },
-      { type: 'line', x: trainPts.map((pt) => pt.samples), y: trainPts.map((pt) => 100 * pt.trainAcc), color: 'graphite', width: 1.3, alpha: 0.6 },
+      { type: 'line', x: prev.map((pt) => pt.samples), y: prev.map((pt) => 100 * pt.testAcc), color: 'graphite', width: 4, alpha: 0.45 },
+      { type: 'line', x: trainPts.map((pt) => pt.samples), y: trainPts.map((pt) => 100 * pt.trainAcc), color: 'graphite', width: 1 },
+      { type: 'line', x: xs, y: h.map((pt) => 100 * pt.newAcc), color: 'ochre', width: 2 },
       { type: 'line', x: xs, y: h.map((pt) => 100 * pt.testAcc), color: 'ink', width: 2.4 },
       { type: 'points', x: [xs[xs.length - 1]], y: [100 * h[h.length - 1].testAcc], color: 'ink', r: 4 },
     ];
@@ -576,7 +648,7 @@ const network = {
       yLabel: '',
       layers: [
         { type: 'hline', y: H + 0.5, color: 'gridMajor', width: 2 },
-        { type: 'ticks', x: hid.x, y: hid.y, h: 0.8, color: 'signal', width: 1.6, alpha: 0.6 },
+        { type: 'ticks', x: hid.x, y: hid.y, h: 0.8, color: 'signal', width: 1.4 },
         { type: 'ticks', x: out.x, y: out.y, h: 2.4, color: 'signal', width: 2.2 },
       ],
     });
@@ -590,7 +662,7 @@ const network = {
       xLabel: 'Output neuron (digit)',
       yLabel: 'Spikes',
       layers: [
-        { type: 'bars', x: digits, y: counts.map((c, d) => (d === prediction ? 0 : c)), width: 0.7, color: 'graphite', alpha: 0.55 },
+        { type: 'bars', x: digits, y: counts.map((c, d) => (d === prediction ? 0 : c)), width: 0.7, color: 'graphite' },
         { type: 'bars', x: [prediction], y: [counts[prediction]], width: 0.7, color: 'signal' },
       ],
     });
@@ -635,14 +707,18 @@ const network = {
         [
           ['Training digits seen', tr.samplesSeen.toLocaleString('en')],
           ['Test accuracy, start → now', `${(100 * first.testAcc).toFixed(1)}% → ${(100 * last.testAcc).toFixed(1)}%`],
-          ['Baseline: pick the most similar clean digit', `${(100 * tr.baselineAcc).toFixed(1)}%`],
+          ['Baseline: pick the most similar known shape', `${(100 * tr.baselineAcc).toFixed(1)}%`],
+          ['New shapes, never trained on', `${(100 * last.newAcc).toFixed(0)}%`],
+          ['Baseline on new shapes', `${(100 * tr.baselineNewAcc).toFixed(0)}%`],
           ['Error during training (loss)', Number.isFinite(last.loss) ? last.loss.toFixed(3) : '—'],
           ['Network size', `35 → ${p.hidden} → 10 neurons, ${nW.toLocaleString('en')} weights`],
         ],
         ['sim'],
       )}
-      <p><strong>How to read the accuracy.</strong> Training and test digits are noisy copies of the same ten shapes, so at low noise many test
-      images also turn up in training. This is an easy task on purpose: the baseline in the table needs no learning at all and usually does as well or better. The point is to watch spikes learn, not to beat a record. The network knows only this one font, so your own drawings can fool it.</p>
+      <p><strong>How to read the accuracy.</strong> The training digits come in four or five shapes each, moved sideways and with noisy pixels. Test
+      digits are drawn the same way, so some of them also turn up in training. The harder question is how the network copes with handwriting
+      it has never met. For that there are 20 extra shapes that are never used in training: the amber line. The gap between the two lines is
+      the price of learning from only a few examples, and it is why the network may misread your own drawing.</p>
       <p>Everything here, including the learning step, is written from scratch in plain JavaScript. The project’s tests check the hand-written
       learning maths against a direct numerical measurement.</p>`;
   },

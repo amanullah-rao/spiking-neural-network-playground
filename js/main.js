@@ -94,6 +94,12 @@ function buildLegend() {
 
 const labContext = {
   $: (selector) => $('#lab-extra').querySelector(selector),
+  /** One-sentence description of the main plot, for people who can't see it. */
+  setSummary: (text) => $('#plot-main').setAttribute('aria-label', text),
+  /** Say something to screen readers. Use sparingly. */
+  announce: (text) => {
+    $('#live').textContent = text;
+  },
   setNotes: (html) => {
     $('#notes').innerHTML = html;
   },
@@ -111,6 +117,7 @@ function showLab() {
     mounted.unmount?.();
     document.title = `${lab.name} · Spiking Neural Network Playground`;
   }
+  $('#workspace').dataset.lab = lab.id;
   $('#lab-title').textContent = lab.name;
   $('#lab-blurb').textContent = lab.blurb;
   $('#lab-try').innerHTML = lab.tryThis.map((step) => `<li>${step}</li>`).join('');
